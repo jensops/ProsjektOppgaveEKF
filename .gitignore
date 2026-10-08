@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+
+# Data som lastes ned eller lages pa nytt (lenket inn fra insgnss_tools pa denne PC-en)
+smartphone-decimeter-2023/
+sdc2023_cache*/
+basestasjon/
+
+# Verktoy (crx2rnx.exe fra RTKLIB_EX 2.5.1)
+verktoy/
+
+# Logger og sikkerhetskopier
+*.log
+*.bak
+sdc2023_ekf/kaggle/logg/
+
+# Store genererte filer: kartviserens data, ArcGIS-eksport og Kaggle-filer kan lages pa nytt.
+# Den beste innsendingen beholdes som dokumentasjon av resultatet.
+sdc2023_ekf/kart/data/
+sdc2023_ekf/arcgis_eksport/
+sdc2023_ekf/kaggle/*.csv
+!sdc2023_ekf/kaggle/submission_base3.csv
+sdc2023_ekf/submission.csv
+
+# Word lager en las-fil mens dokumentet er apent
+~$*

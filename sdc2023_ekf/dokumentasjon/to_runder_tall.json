@@ -1,0 +1,2 @@
+{"score": "1,51", "p50": "0,84", "p95": "2,17", "mean": "1,46", "median": "1,24", "score1": "1,56", "mean1": "1,49", "median1": "1,32",
+ "better": "To runder var bedre på 109 turer og dårligere på 47 (9 av dem med mer enn 0,2 m); verste tur gikk fra 5,3 til 7,2 m (sm-g955f). Gevinsten på treningssettet (3–4 %) er altså mye mindre enn på Kaggle (24 % privat), noe som tyder på at silingen først og fremst redder enkeltturer med grove feilmålinger i testsettet."}
