@@ -83,6 +83,13 @@ DEFAULT_PARAMS_TC = dict(
     # Flere runder (Suzuki, exobs_residuals.m): etter en gjennomkjoring sammenlignes hver maling med
     # losningen, malinger som avviker for mye fjernes, og filteret kjores pa nytt. Suzukis terskler
     # (20 m / 3 m/s) ga ingenting her; den myke nedvektingen tar allerede de groveste.
+    # Alle 156 treningsturer, hele turen, med base: samlet 1.56 -> 1.51 m, median per tur 1.32 -> 1.24 m,
+    # bedre pa 109 turer og darligere pa 47. Kaggle privat 2.372 -> 1.797.
+    # KJENT SVAKHET: silingen stoler pa forste rundes losning ogsa der den er feil. Pa turer der filteret
+    # bruker tid pa a finne seg til rette (f.eks. 2020-12-10-22-52-us-ca-sjc-c/pixel4xl, forste 5 min:
+    # 2.74 m med en runde, 7.00 m med to; hele turen 0.89 -> 1.69 m) kastes da gode malinger, og andre
+    # runde blir darligere enn forste. Mulig retting (ikke testet): ikke sil i epoker der forste rundes
+    # posisjonsusikkerhet (est["P_ep"]) er stor.
     nPass=2,                # antall gjennomkjoringer. 52 turer, 600 s, med base: 1.68 -> 1.55 m; en tredje runde ga ikke mer
     prefilterP_m=5.0,       # pseudoavstander som avviker mer enn dette fra forrige rundes losning fjernes
     prefilterD_mps=1.0,     # tilsvarende for Doppler
@@ -709,7 +716,9 @@ def residuals(P, S, est):
 
 def prefilter(S, rp, rd, ep, thr_p, thr_d):
     """Fjern (NaN) malinger som avviker mer enn tersklene. Epoker der over halvparten avviker rores
-    ikke: da er det klokken som hopper eller losningen som er feil, ikke satellittene."""
+    ikke: da er det klokken som hopper eller losningen som er feil, ikke satellittene.
+    Merk: er losningen bare litt feil (noen meter, typisk i starten for filteret har funnet seg til rette),
+    er det ofte under halvparten som avviker, og da fjernes gode malinger. Se kommentaren ved nPass."""
     bp, bd = np.abs(rp) > thr_p, np.abs(rd) > thr_d
     n_ep = int(ep.max()) + 1
     cnt = np.maximum(np.bincount(ep, minlength=n_ep), 1)
