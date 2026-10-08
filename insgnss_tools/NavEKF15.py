@@ -38,6 +38,7 @@ def Skew(w):
 I2 = np.identity(2)
 I3 = np.identity(3)
 I5 = np.identity(5)
+I6 = np.identity(6)
 I15 = np.identity(15)
 
 # from scipy.spatial.transform import Rotation as R
@@ -61,6 +62,30 @@ class NavEKF15:
 
         self.vNoiseSigma_NE_mps = 0.5 # GPS measurement noise std dev (m/s)
         self.vNoiseSigma_D_mps = 1.0 # GPS measurement noise std dev (m/s)
+
+        # Innovation gating ("myk" utgave - nedvekter malinger langt fra det filteret
+        # forventer, istedenfor a avvise dem helt). None = av (uendret oppforsel).
+        # Satt til et tall: hvis kvadrert Mahalanobis-avstand d2 = y' * inv(S) * y
+        # overstiger denne terskelen, skaleres R opp med (d2 / terskel) for akkurat
+        # den malingen for Kalman-forsterkningen regnes ut - malingen bidrar da
+        # fortsatt, men proporsjonalt mindre jo mer "overraskende" den er.
+        # 6 frihetsgrader (posisjon + hastighet): chi2 99.9%-persentil er ca. 22.5.
+        #
+        # (Forst provd en HARD gate: avvis malingen helt (tilstand/kovarians urort)
+        # hvis d2 > terskel, med en "ventil" som tvang gjennom neste maling for fullt
+        # etter N paafolgende avvisninger (for a unnga at filteret laser seg fast i
+        # feil tilstand for godt hvis alt begynner a virke "urimelig"). Viste seg a
+        # vaere verre enn ingen gating i det hele tatt pa turer med vedvarende (over
+        # flere sekunder) men moderat GPS-degradering, f.eks. urban canyon: gaten
+        # avviser 4 malinger pa rad mens avviket vokser, sa slipper ventilen den 5.
+        # gjennom med FULL styrke (uendret K) - et voldsomt hopp i tilstanden, akkurat
+        # den oppforselen gating skal forhindre. Myk nedvekting har ingen slik
+        # rykkvis oppforsel: enhver maling bidrar alltid noe, skalert etter hvor
+        # overraskende den er, sa det er aldri en brask korreksjon eller en "las".)
+        self.measGateChi2 = None
+        self.nMeasRejected = 0 # antall MeasUpdate()-kall der malingen ble nedvektet (d2 > measGateChi2)
+        self.lastCorrection = None # tilstandskorreksjonen K*y fra forrige MeasUpdate() (15,) - [0:3] er posisjon i NED [m]
+        self.lastNIS = None # "overraskelsen" (y'*inv(S)*y) i forrige MeasUpdate(), FOR evt. nedvekting - for diagnose, pavirker ikke filteret
 
         # Initial set of covariance
         self.pErrSigma_Init_m = 10.0 # Std dev of initial position error (m)
@@ -89,8 +114,14 @@ class NavEKF15:
 
 
     def Configure(self):
-        # Observation matrix (H)
-        self.H[0:5,0:5] = I5
+        # Observation matrix (H). Malingen y er 6-dimensjonal (posisjon N,E,D +
+        # hastighet N,E,D), sa dette skal vaere en 6x6-identitet i ovre venstre
+        # hjorne. Sto tidligere som H[0:5,0:5]=I5 (kun 5x5) - da var rad/kolonne 5
+        # (vertikal hastighet, vD fra Doppler) helt null, og GPS sin vertikale
+        # hastighetsmaling ble ALDRI brukt til a korrigere ned-hastigheten (den
+        # fikk bare drifte pa ren IMU-integrasjon). Malbart pa ekte turer: hoyde-
+        # RMSE falt tydelig etter fiksen (f.eks. 10.2->5.7 m og 13.6->10.0 m).
+        self.H[0:6,0:6] = I6
 
         # Covariance of the Process Noise (associated with TimeUpdate())
         self.Rw[0:3,0:3] = self.aNoiseSigma_mps2**2 * I3
@@ -155,7 +186,7 @@ class NavEKF15:
         self.initialized = True
 
 
-    def Update(self, updt, wMeas_B_rps, aMeas_B_mps2, rMeas_D_rrm, vMeas_L_mps, dt_s):
+    def Update(self, updt, wMeas_B_rps, aMeas_B_mps2, rMeas_D_rrm, vMeas_L_mps, dt_s, RMeas=None):
         # Catch large dt
         # if (dt_s > 1): dt_s = 1
 
@@ -168,8 +199,11 @@ class NavEKF15:
 
         # Gps measurement update, if TOW increased
         if updt:
-            # Kalman Measurement Update
-            self.MeasUpdate(rMeas_D_rrm, vMeas_L_mps)
+            # Kalman Measurement Update. RMeas (6x6), hvis gitt, overstyrer
+            # self.R for akkurat denne malingen - brukes til a vekte hver
+            # GPS-fix etter dens egen rapporterte noyaktighet istedenfor en
+            # fast antatt stoy for alle malinger.
+            self.MeasUpdate(rMeas_D_rrm, vMeas_L_mps, RMeas)
 
             # Post-priori accel and rotation rate estimate, biases updated in MeasUpdate()
             self.aEst_B_mps2 = aMeas_B_mps2 - self.aBias_mps2
@@ -234,7 +268,13 @@ class NavEKF15:
         self.P = 0.5 * (self.P + self.P.T)
 
     # Measurement Update
-    def MeasUpdate(self, rMeas_D_rrm, vMeas_L_mps):
+    def MeasUpdate(self, rMeas_D_rrm, vMeas_L_mps, RMeas=None):
+        # RMeas (6x6), hvis gitt, brukes istedenfor self.R for akkurat denne
+        # malingen - lar hver GPS-fix vektes etter sin egen rapporterte
+        # noyaktighet (f.eks. telefonens horizontalAccuracy/speedAccuracy)
+        # istedenfor en fast antatt stoy for alle malinger.
+        R = self.R if RMeas is None else RMeas
+
         # Position Error, converted to NED
         T_E2L = BasicKinematics.TransE2L(self.rEst_D_rrm) # Compute ECEF to NED
         pErr_L_m = T_E2L @ (BasicKinematics.D2E(rMeas_D_rrm) - BasicKinematics.D2E(self.rEst_D_rrm)) # Compute position error, apply transformation
@@ -248,18 +288,40 @@ class NavEKF15:
         y[3:6] = vErr_L_mps
 
         # Innovation covariance
-        self.S = self.H @ self.P @ self.H.T + self.R
+        self.S = self.H @ self.P @ self.H.T + R
+        Sinv = np.linalg.inv(self.S)
+
+        # Innovation gating (myk): nedvekt malingen hvis den er urimelig langt fra
+        # det filteret forventer (kvadrert Mahalanobis-avstand mot egen kovarians).
+        # Uten dette drar en enkelt darlig GPS-fix (flerveis, hopp i losningen)
+        # filteret rett ut av kurs, siden MeasUpdate() ellers stoler blindt pa alt
+        # som kommer inn. Se lang kommentar ved measGateChi2 i __init__ for hvorfor
+        # dette er en gradvis nedvekting og ikke en hard avvisning.
+        d2 = y @ Sinv @ y
+        self.lastNIS = d2
+        if self.measGateChi2 is not None and d2 > self.measGateChi2:
+            self.nMeasRejected += 1
+            R = R * (d2 / self.measGateChi2)
+            self.S = self.H @ self.P @ self.H.T + R
+            Sinv = np.linalg.inv(self.S)
 
         # Kalman gain
-        self.K = self.P @ self.H.T @ np.linalg.inv(self.S)
+        self.K = self.P @ self.H.T @ Sinv
 
         # Covariance update, P = (I + K * H) * P * (I + K * H)' + K * R * K'
         I_KH = I15 - self.K @ self.H # temp
-        self.P = I_KH @ self.P @ I_KH.T + self.K @ self.R @ self.K.T
+        self.P = I_KH @ self.P @ I_KH.T + self.K @ R @ self.K.T
 
         # State update, x = K * y
         x = self.K @ y
+        self.lastCorrection = x # tas vare pa for diagnostikk (f.eks. sok etter IMU-tidsforskyvning)
 
+        self.ApplyCorrection(x)
+
+    def ApplyCorrection(self, x):
+        # Legg tilstandskorreksjonen x (15,) inn i navigasjonstilstanden. Skilt ut fra
+        # MeasUpdate() slik at andre maleoppdateringer (f.eks. tett koblet, en maling per
+        # satellitt - se sdc2023_ekf/sdc2023_tc.py) kan gjenbruke den.
         # Pull apart x terms to update the Position, velocity, orientation, and sensor biases
         pDelta_D = x[0:3] # Position Deltas in LLA
         vDelta_L = x[3:6] # Velocity Deltas in NED
