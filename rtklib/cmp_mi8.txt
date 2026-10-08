@@ -1,0 +1,5 @@
+WLS alene 3.79 m | EKF med WLS (standard) 4.07 m
+EKF med RTKLIB, rNoiseSigma_NE= 1.0 m: score 4.18 m (P50 2.29, P95 6.08)
+EKF med RTKLIB, rNoiseSigma_NE= 3.0 m: score 4.34 m (P50 2.57, P95 6.11)
+EKF med RTKLIB, rNoiseSigma_NE= 5.0 m: score 4.50 m (P50 2.94, P95 6.06)
+RTKLIB alene (samme vindu): score 4.06 m

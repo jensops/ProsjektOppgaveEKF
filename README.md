@@ -51,6 +51,25 @@ python sdc2023_ekf/score_base.py                                   # alle trenin
 python sdc2023_ekf/make_submission.py --base --name submission_x   # Kaggle-fil i sdc2023_ekf/kaggle/
 ```
 
+## Tidligere arbeid
+
+Skriptene fra før det tett koblede filteret ligger i rota og kjøres derfra (de bruker relative stier).
+
+| Fil | Innhold |
+|---|---|
+| `sdc2023.py`, `test_navekf15_sdc2023.py` | Første utgave av forbehandling og løst koblet filter på GSDC (én tur, med plott) |
+| `run_sdc2023_batch.py` | Løst koblet filter på alle turene → `sdc2023_batch_results.csv` |
+| `tune_sdc2023.py` | Koordinatsøk etter filterparametre (ga overtilpasning, ikke tatt i bruk) → `sdc2023_tuned_params.json` |
+| `tune_time_offset.py` | Søk etter tidsforskyvning mellom IMU og GNSS → `sdc2023_time_offset.csv` |
+| `sweep_doplag.py` | Måling av Doppler-forsinkelse per telefon (fant 0,25 s på Mi 8) |
+| `sweep_ekf_params.py` | Sveip av målestøy i det løst koblede filteret |
+| `rtklib_eval.py`, `test_ekf_rtklib.py` | RTKLIB-løsning alene og som måling inn i filteret |
+| `test_navekf15_phone.py` | Filteret på egne opptak fra iPhone (Sensor Logger), data i `Rustbyggdata/`, `phone_data/`, `phone_data2/` |
+| `insgnss_tools/test_NavEKF15.py` | Filteret på flydata fra det opprinnelige repoet (`flight_data/`, ikke med i git) |
+| `rtklib/*.py`, `rtklib/sweep_py.sh`, `*.conf` | Kjøring og sveip av RTKLIB, residualer per signal (`pr_resid.py`), Doppler-modell (`test_dop.py`) |
+| `rtklib/rtklib-py/src/` | Everetts rtklib-py (MIT) med egne tillegg i `rtkpos.py`: `use_doppler`, `inno_gate`, `accel_always`, `dop_raim` |
+| `rtklib/android_rinex/src/` | Rokubuns android_rinex (BSD 2) med `MAX_ADRU` som miljøvariabel i `gnsslogger.py` |
+
 ## Opphav og lisens
 
 `insgnss_tools/NavEKF15.py` og `BasicKinematics.py` kommer fra

@@ -1,0 +1,7 @@
+{
+  "rNoiseSigma_NE_m": 5.0,
+  "rNoiseSigma_D_m": 10.0,
+  "vNoiseSigma_NE_mps": 0.3,
+  "vNoiseSigma_D_mps": 0.5,
+  "measGateChi2": 40.0
+}

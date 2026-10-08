@@ -25,3 +25,15 @@ sdc2023_ekf/submission.csv
 
 # Word lager en las-fil mens dokumentet er apent
 ~$*
+
+# Flydata fra det opprinnelige insgnss_tools-repoet (brukes av insgnss_tools/test_NavEKF15.py)
+flight_data/
+
+# RTKLIB: programmer, basedata og kjoreresultater lenkes inn / lages pa nytt
+rtklib/ex/
+rtklib/base/
+rtklib/rtklib-py/data/
+rtklib/android_rinex/data/
+rtklib/pyruns*/
+rtklib/sweep*/
+!rtklib/sweep_py.sh
