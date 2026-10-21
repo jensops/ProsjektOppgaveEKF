@@ -36,7 +36,7 @@ html,body{height:100%;margin:0;font:13px system-ui,sans-serif}
 var SOL = [  // nokkel i dataene, navn, farge, tegnes som linje, punkter synlige fra start
   {k:'wls',   name:'WLS',                       color:'#d1242f', line:false, pts:true},
   {k:'loose', name:'EKF løst koblet',           color:'#1f6feb', line:true,  pts:false},
-  {k:'tight', name:'EKF tett koblet med fase',  color:'#1a7f37', line:true,  pts:false}];
+  {k:'tight', name:'EKF tett koblet (base, to runder)', color:'#1a7f37', line:true,  pts:false}];
 
 var map = L.map('map', {maxZoom: 21});
 // Flisene er skarpe til zoom 19; lenger inn forstorres de, sa forskjeller under en meter blir synlige.
@@ -83,7 +83,8 @@ window.tripLoaded = function(d){
     return '<tr><td><span style="background:'+s.color+'"></span>'+s.name+'</td><td>'+v[0].toFixed(2)+'</td><td>'+v[1].toFixed(2)+'</td><td><b>'+v[2].toFixed(2)+'</b></td></tr>'; }).join('');
   legend._div.innerHTML = '<div class="title">'+d.trip+' / '+d.phone+'</div>' +
     '<table><tr><th><span style="background:#000"></span>Fasit</th><th>P50</th><th>P95</th><th>Score</th></tr>'+rows+'</table>' +
-    '<div class="note">Horisontal feil mot fasit i meter ('+m.n+' punkter). Score = snitt av P50 og P95.</div>';
+    '<div class="note">Horisontal feil mot fasit i meter ('+m.n+' punkter). Score = snitt av P50 og P95.' +
+    (m.base === false ? '<br>Basedata mangler for denne turen: tett koblet er kjørt uten basestasjon.' : '') + '</div>';
   document.getElementById('status').textContent = '';
 };
 

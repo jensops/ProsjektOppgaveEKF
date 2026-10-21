@@ -1,7 +1,8 @@
 """
 Sammenlign tett koblet NavEKF15 (en maling per satellitt: pseudoavstand, Doppler og
 baerebolgefase) med det lost koblede filteret (WLS-posisjon + Doppler-hastighet) pa en
-tur, og lag et interaktivt kart med alle losningene.
+tur, og lag et interaktivt kart med alle losningene. Det tett koblede filteret kjores som i
+innsendingen til Kaggle (make_submission.py --base): klokketilstander, basestasjon og to runder.
 
     python sdc2023_ekf/test_navekf15_tc.py [tur] [telefon] [--no-map]
 
@@ -14,6 +15,7 @@ import time
 
 import numpy as np
 
+import dgnss
 import sdc2023 as sdc
 import sdc2023_tc as tc
 
@@ -27,6 +29,10 @@ ap.add_argument("--no-map", action="store_true", help="hopp over kartet")
 args = ap.parse_args()
 
 P, S = tc.load_trip(args.root, args.trip, args.phone)
+try:  # basestasjonskorreksjon; malinger uten korreksjon beholdes ukorrigert (som make_submission.py)
+    S = dgnss.with_base(args.root, args.trip, args.phone, P, S, keep_uncorrected=True)
+except Exception as e:
+    print(f"Basedata mangler ({e!r}) - kjorer uten basestasjon")
 E0 = sdc.evaluate(P, sdc.run_filter(P))
 t0 = time.time()
 est = tc.run_filter_tc(P, S)
@@ -38,13 +44,13 @@ print(f"Satellittmalinger brukt: {est['n_meas']} (herav fase: {est['n_phase']}),
 SOLUTIONS = [  # (navn, evaluering, feil-nokkel, posisjon-nokkel, farge)
     ("WLS", E0, "h_wls", "wls_deg", "#d1242f"),
     ("EKF løst koblet", E0, "h_ekf", "ekf_deg", "#1f6feb"),
-    ("EKF tett koblet med fase", E1, "h_ekf", "ekf_deg", "#1a7f37"),
+    ("EKF tett koblet (base, to runder)", E1, "h_ekf", "ekf_deg", "#1a7f37"),
 ]
 stats = {}
 for name, E, key, _, _ in SOLUTIONS:
     h = E[key][np.isfinite(E[key])]
     stats[name] = (np.percentile(h, 50), np.percentile(h, 95), sdc.gsdc_score(h))
-    print(f"{name.replace(chr(248), chr(111)):28s} P50={stats[name][0]:5.2f} m  P95={stats[name][1]:5.2f} m  score={stats[name][2]:5.2f} m")
+    print(f"{name.replace(chr(248), chr(111)):34s} P50={stats[name][0]:5.2f} m  P95={stats[name][1]:5.2f} m  score={stats[name][2]:5.2f} m")
 
 if args.no_map:
     raise SystemExit(0)

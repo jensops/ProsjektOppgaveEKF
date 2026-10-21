@@ -21,6 +21,7 @@ sdc2023_ekf/kart/data/
 sdc2023_ekf/arcgis_eksport/
 sdc2023_ekf/kaggle/*.csv
 !sdc2023_ekf/kaggle/submission_base3.csv
+!sdc2023_ekf/kaggle/submission_smoother.csv
 sdc2023_ekf/submission.csv
 
 # Word lager en las-fil mens dokumentet er apent

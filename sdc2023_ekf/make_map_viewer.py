@@ -1,6 +1,7 @@
 """
 Lag en interaktiv kartviser for alle cachede turer: fasit, WLS, lost koblet og tett
-koblet NavEKF15 (med baerebolgefase), med nedtrekksliste for a bytte tur.
+koblet NavEKF15, med nedtrekksliste for a bytte tur. Det tett koblede filteret kjores som i
+innsendingen til Kaggle (make_submission.py --base): fase, klokketilstander, basestasjon og to runder.
 
     python sdc2023_ekf/make_map_viewer.py [--workers 11] [--limit N]
 
@@ -20,6 +21,7 @@ from concurrent.futures import ProcessPoolExecutor  # noqa: E402
 
 import numpy as np  # noqa: E402
 
+import dgnss  # noqa: E402
 import sdc2023 as sdc  # noqa: E402
 import sdc2023_tc as tc  # noqa: E402
 
@@ -45,6 +47,11 @@ def _err(h):
 def job(a):
     trip, phone = a
     P, S = tc.load_trip(ROOT, trip, phone)
+    try:  # basestasjonskorreksjon; malinger uten korreksjon beholdes ukorrigert (som make_submission.py)
+        S = dgnss.with_base(ROOT, trip, phone, P, S, keep_uncorrected=True)
+        base = True
+    except Exception:  # manglende basedata - turen kjores uten korreksjon
+        base = False
     E0 = sdc.evaluate(P, sdc.run_filter(P))
     E1 = sdc.evaluate(P, tc.run_filter_tc(P, S))
     tid = f"{trip}__{phone}"
@@ -55,7 +62,7 @@ def job(a):
                 e_wls=_err(E0["h_wls"]), e_loose=_err(E0["h_ekf"]), e_tight=_err(E1["h_ekf"]))
     with open(os.path.join(OUT, "data", tid + ".js"), "w", encoding="utf-8") as f:
         f.write("window.tripLoaded(" + json.dumps(data, separators=(",", ":")) + ");")
-    return dict(id=tid, trip=trip, phone=phone, n=len(E0["tg"]),
+    return dict(id=tid, trip=trip, phone=phone, n=len(E0["tg"]), base=base,
                 wls=_stats(E0["h_wls"]), loose=_stats(E0["h_ekf"]), tight=_stats(E1["h_ekf"]))
 
 
@@ -97,7 +104,7 @@ html,body{height:100%;margin:0;font:13px system-ui,sans-serif}
 var SOL = [  // nokkel i dataene, navn, farge, tegnes som linje, punkter synlige fra start
   {k:'wls',   name:'WLS',                       color:'#d1242f', line:false, pts:true},
   {k:'loose', name:'EKF løst koblet',           color:'#1f6feb', line:true,  pts:false},
-  {k:'tight', name:'EKF tett koblet med fase',  color:'#1a7f37', line:true,  pts:false}];
+  {k:'tight', name:'EKF tett koblet (base, to runder)', color:'#1a7f37', line:true,  pts:false}];
 
 var map = L.map('map', {maxZoom: 21});
 // Flisene er skarpe til zoom 19; lenger inn forstorres de, sa forskjeller under en meter blir synlige.
@@ -144,7 +151,8 @@ window.tripLoaded = function(d){
     return '<tr><td><span style="background:'+s.color+'"></span>'+s.name+'</td><td>'+v[0].toFixed(2)+'</td><td>'+v[1].toFixed(2)+'</td><td><b>'+v[2].toFixed(2)+'</b></td></tr>'; }).join('');
   legend._div.innerHTML = '<div class="title">'+d.trip+' / '+d.phone+'</div>' +
     '<table><tr><th><span style="background:#000"></span>Fasit</th><th>P50</th><th>P95</th><th>Score</th></tr>'+rows+'</table>' +
-    '<div class="note">Horisontal feil mot fasit i meter ('+m.n+' punkter). Score = snitt av P50 og P95.</div>';
+    '<div class="note">Horisontal feil mot fasit i meter ('+m.n+' punkter). Score = snitt av P50 og P95.' +
+    (m.base === false ? '<br>Basedata mangler for denne turen: tett koblet er kjørt uten basestasjon.' : '') + '</div>';
   document.getElementById('status').textContent = '';
 };
 
@@ -201,7 +209,7 @@ def main():
     with ProcessPoolExecutor(args.workers) as ex:
         for k, row in enumerate(ex.map(job, runs), 1):
             index.append(row)
-            print(f"[{k}/{len(runs)}] {row['trip']}/{row['phone']}: WLS {row['wls'][2]:.2f}  lost {row['loose'][2]:.2f}  tett {row['tight'][2]:.2f} m", flush=True)
+            print(f"[{k}/{len(runs)}] {row['trip']}/{row['phone']}: WLS {row['wls'][2]:.2f}  lost {row['loose'][2]:.2f}  tett {row['tight'][2]:.2f} m{'' if row['base'] else '  (uten base)'}", flush=True)
     with open(os.path.join(OUT, "trips.js"), "w", encoding="utf-8") as f:
         f.write("window.TRIPS = " + json.dumps(index, separators=(",", ":")) + ";")
     with open(os.path.join(OUT, "index.html"), "w", encoding="utf-8") as f:
