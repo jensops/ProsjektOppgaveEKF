@@ -54,6 +54,8 @@ DEFAULT_PARAMS_TC = dict(
                         # Strengere er bedre: median over 71 turer 2.87 / 2.78 / 2.60 / 2.52 m
                         # for robustK = 3 / 2 / 1.5 / 1.0
     robustIter=3,
+    robustHard=False,   # True: malinger over robustK sigma fjernes helt (Motooka 2026, lign. 24: 4 sigma)
+                        # i stedet for a vektes ned gradvis
     prUncGain=1.0,      # vekt etter telefonens egen usikkerhet (RawPseudorangeUncertaintyMeters):
                         # sigma^2 += (prUncGain * usikkerhet)^2. 0 = av. Usikkerheten forutsier den
                         # faktiske feilen bedre enn bade signalstyrke og elevasjon (rtklib/pr_resid.py).
@@ -88,13 +90,20 @@ DEFAULT_PARAMS_TC = dict(
     # KJENT SVAKHET: silingen stoler pa forste rundes losning ogsa der den er feil. Pa turer der filteret
     # bruker tid pa a finne seg til rette (f.eks. 2020-12-10-22-52-us-ca-sjc-c/pixel4xl, forste 5 min:
     # 2.74 m med en runde, 7.00 m med to; hele turen 0.89 -> 1.69 m) kastes da gode malinger, og andre
-    # runde blir darligere enn forste. Mulig retting (ikke testet): ikke sil i epoker der forste rundes
-    # posisjonsusikkerhet (est["P_ep"]) er stor.
+    # runde blir darligere enn forste. Forsokt retting som IKKE virket: ikke sil i epoker der forste rundes
+    # horisontale posisjonsusikkerhet (est["P_ep"], 1 sigma) er over en terskel. 52 turer, hele turen, med
+    # base, snitt / median per tur: en runde 1.48 / 1.32, to runder 1.41 / 1.23, terskel 0.5 m 1.44 / 1.30,
+    # 1.0 m 1.41 / 1.26. Turen over reddes (1.69 -> 0.86 med 0.5 m), men like mye tapes pa de andre turene,
+    # og pa Kaggle var bade 0.5 m og 1.0 m darligere enn uten (0.5 m mye darligere). Koden er tatt ut igjen.
     nPass=2,                # antall gjennomkjoringer. 52 turer, 600 s, med base: 1.68 -> 1.55 m; en tredje runde ga ikke mer
     prefilterP_m=5.0,       # pseudoavstander som avviker mer enn dette fra forrige rundes losning fjernes
     prefilterD_mps=1.0,     # tilsvarende for Doppler
     isbGate_m=20.0,         # spriker signaltypene mer enn dette i en epoke, brukes fri klokke per type der
     phClkJump_m=5.0,        # avvik mellom faseklokke og pseudoavstandsklokke som regnes som et klokkehopp
+    # Dobbeltdifferensiert fase (Motooka 2026, lign. 4): fasen er forst korrigert med basens fase
+    # (dgnss_phase.with_base_phase), og filteret loser en fri faseklokke per signaltype i hver epoke.
+    # Det fjerner klokkene til bade telefon og base, som differensen mot en referansesatellitt.
+    ddPhase=False,
 )
 
 # Telefoner der fasen ikke folger samme klokke som pseudoavstanden (Suzuki snur fortegnet pa fasen og
@@ -188,7 +197,7 @@ def load_trip(root, trip, phone, cache_dir=None, cache_tc_dir=None):
 
 
 # --- Maleoppdatering ----------------------------------------------------------
-def robust_update(nav, y, H, sig, G, robust, k=3.0, n_iter=3):
+def robust_update(nav, y, H, sig, G, robust, k=3.0, n_iter=3, hard=False):
     """Kalman-oppdatering med gradvis nedvekting av malinger som ikke passer.
 
     y (m,)    innovasjon (malt - forventet)
@@ -205,14 +214,15 @@ def robust_update(nav, y, H, sig, G, robust, k=3.0, n_iter=3):
     hard avvisning ved measGateChi2 i NavEKF15).
     Returnerer (antall malinger, antall nedvektet).
     """
-    x, Pn, infl = robust_solve(nav.P, y, H, sig, G, robust, k, n_iter)
+    x, Pn, infl = robust_solve(nav.P, y, H, sig, G, robust, k, n_iter, hard)
     nav.P = Pn
     nav.ApplyCorrection(x)
     return len(y), int((infl > 1.0).sum())
 
 
-def robust_solve(P, y, H, sig, G, robust, k=3.0, n_iter=3):
+def robust_solve(P, y, H, sig, G, robust, k=3.0, n_iter=3, hard=False):
     """Selve losningen bak robust_update(), for en vilkarlig tilstandsvektor (n = P.shape[0]).
+    hard=True: malinger over terskelen fjernes (variansen blases opp 1e12 ganger) i stedet for gradvis.
     Returnerer (tilstandskorreksjon (n,), ny kovarians (n,n), oppblasing av variansen per maling)."""
     m, g = len(y), G.shape[1]
     n = P.shape[0]
@@ -231,7 +241,7 @@ def robust_solve(P, y, H, sig, G, robust, k=3.0, n_iter=3):
             break
         t = np.abs(y - Ha @ xa) / sig  # normalisert avvik etter oppdatering
         scale = max(1.0, 1.4826 * np.median(t[robust])) if robust.any() else 1.0
-        new = np.where(robust & (t > k * scale), (t / (k * scale))**2, 1.0)
+        new = np.where(robust & (t > k * scale), 1e12 if hard else (t / (k * scale))**2, 1.0)
         if np.allclose(new, infl, rtol=0.05):
             break
         infl = new
@@ -508,18 +518,29 @@ def _params(S, params):
         p["dopSigma_mps"] = DOP_SIGMA_BY_PHONE[phone]
     for key, val in (params or {}).items():
         (p if key in DEFAULT_PARAMS_TC else nav_params)[key] = val
-    if phone in NO_SHARED_PHASE_CLOCK:
+    if phone in NO_SHARED_PHASE_CLOCK or p["ddPhase"]:
         p["sharedPhaseClock"] = False
     return p, nav_params
 
 
 def end_epoch(P):
     """Siste epoke der bilen kjorer og WLS-posisjonen er gyldig - startpunktet for bakoverkjoringen
-    (tilsvarer start_ep i sdc2023.prepare, sett fra slutten av turen)."""
+    (tilsvarer start_ep i sdc2023.prepare, sett fra slutten av turen).
+    Startposisjonen og -farten seedes rett inn i filteret, sa de ma passe med naboepokene: pa
+    2023-09-06-18-04-us-ca/sm-s908b var WLS-posisjonen pa siste epoke ~940 km feil og farten 87 m/s,
+    og bakoverkjoringen kom seg aldri inn igjen."""
     v = P["v_dop_ned"]
     speed = np.hypot(v[:, 0], v[:, 1])
     speed_med = pd.Series(speed).rolling(3, center=True, min_periods=1).median().to_numpy()
-    ok = (speed_med >= sdc.MIN_START_SPEED_MPS) & np.isfinite(speed) & np.isfinite(P["rB"][0, P["i_gnss"]])
+    r = P["rB"][:, P["i_gnss"]].T
+    ok_r = np.isfinite(r[:, 0])
+    xyz = np.full((len(r), 3), np.nan)
+    xyz[ok_r] = np.array([bk.D2E(x) for x in r[ok_r]])
+    # avvik fra medianen av de 11 epokene rundt (posisjonen flytter seg <~ 200 m pa 5 s ved motorveifart)
+    med = pd.DataFrame(xyz).rolling(11, center=True, min_periods=3).median().to_numpy()
+    pos_ok = np.linalg.norm(xyz - med, axis=1) < 200.0
+    ok = ((speed_med >= sdc.MIN_START_SPEED_MPS) & np.isfinite(speed) & ok_r & pos_ok
+          & (np.abs(speed - speed_med) < 2.0))
     idx = np.where(ok)[0]
     return int(idx[-1]) if len(idx) else None
 
@@ -584,7 +605,7 @@ def run_pass(P, S, params=None, t_max_s=None, direction=1):
     def update(y, H, sig, G, robust, PH, code_sig=None):
         nonlocal n_meas, n_down, n_phase
         if amb is None or len(amb.B) == 0:
-            a_, b_ = robust_update(nav, y, H, sig, G, robust, p["robustK"], p["robustIter"])
+            a_, b_ = robust_update(nav, y, H, sig, G, robust, p["robustK"], p["robustIter"], p["robustHard"])
         else:
             # Felles oppdatering av navigasjonstilstandene, signalforskyvningene og ambiguitetene
             mb, m0 = len(amb.B), len(y)
@@ -604,7 +625,7 @@ def run_pass(P, S, params=None, t_max_s=None, direction=1):
                 robust = np.concatenate((robust, np.ones(len(yp), dtype=bool)))
                 n_phase += len(yp)
             Pf = np.block([[nav.P, amb.Pnb], [amb.Pnb.T, amb.Pbb]])
-            x, Pn, infl = robust_solve(Pf, y, H, sig, G, robust, p["robustK"], p["robustIter"])
+            x, Pn, infl = robust_solve(Pf, y, H, sig, G, robust, p["robustK"], p["robustIter"], p["robustHard"])
             nav.P, amb.Pnb, amb.Pbb = Pn[:15, :15], Pn[:15, 15:], Pn[15:, 15:]
             nav.ApplyCorrection(x[:15])
             amb.B = amb.B + x[15:]
@@ -625,7 +646,7 @@ def run_pass(P, S, params=None, t_max_s=None, direction=1):
                 nav.Update(False, wB[:, i], aB[:, i], None, None, t_all[i] - t_all[i - 1])
             elif i != start_idx:
                 nav.Update(False, -wB[:, i + 1], aB[:, i + 1], None, None, t_all[i + 1] - t_all[i])
-            if amb is not None and len(amb.B):
+            if amb is not None and len(amb.B) and (fwd or i != start_idx):  # bakover tas ingen IMU-steg i forste epoke
                 amb.Pnb = nav.PHI @ amb.Pnb  # ambiguitetene er konstante; krysskovariansen folger navigasjonstilstandene
             while pending and t_all[i] <= pending[0][0]:
                 _, kd = pending.pop(0)
@@ -742,7 +763,7 @@ def run_filter_tc(P, S, params=None, t_max_s=None):
     return est
 
 
-def combine(P, fwd, bwd):
+def combine(P, fwd, bwd, max_diff_m=50.0):
     """Sla sammen forover- og bakoverlosningen per GNSS-epoke, vektet med de inverse kovariansene
     (Motooka 2026, lign. 21): den av de to som er sikrest pa et gitt tidspunkt teller mest.
     Der bare den ene finnes, brukes den. Returnerer posisjon [rad, rad, m] per epoke."""
@@ -753,6 +774,9 @@ def combine(P, fwd, bwd):
         if f_ok and b_ok:
             rf, rb = fwd["r_ep"][k], bwd["r_ep"][k]
             d = bk.TransE2L(rf) @ (bk.D2E(rb) - bk.D2E(rf))  # bakover minus forover, i NED [m]
+            if np.linalg.norm(d) > max_diff_m or not np.isfinite(bwd["P_ep"][k]).all():
+                r[k] = rf  # en av dem har divergert (sett nar bakoverkjoringen startet feil): stol pa forover
+                continue
             x = fwd["P_ep"][k] @ np.linalg.solve(fwd["P_ep"][k] + bwd["P_ep"][k], d)
             Rew, Rns = bk.EarthRad(rf[0])
             r[k] = [rf[0] + x[0] / (Rns + rf[2]), rf[1] + x[1] / ((Rew + rf[2]) * np.cos(rf[0])), rf[2] - x[2]]
@@ -761,13 +785,28 @@ def combine(P, fwd, bwd):
     return r
 
 
-def run_smoother_tc(P, S, params=None):
+def run_smoother_tc(P, S, params=None, n_pass=1):
     """Tett koblet filter kjort bade forover og bakover, slatt sammen med combine().
     Resultatet har samme form som fra run_filter_tc() og kan gis rett til sdc2023.evaluate();
-    posisjonen finnes bare pa GNSS-epokene."""
-    fwd = run_pass(P, S, params, None, 1)
-    bwd = run_pass(P, S, params, None, -1)
-    r = combine(P, fwd, bwd)
-    rEst = np.full_like(fwd["rEst"], np.nan)
-    rEst[:, P["i_gnss"]] = r.T
-    return dict(fwd, rEst=rEst, r_ep=r, fwd=fwd, bwd=bwd)
+    posisjonen finnes bare pa GNSS-epokene.
+
+    n_pass > 1: som nPass i run_filter_tc(), men malingene siles mot den GLATTEDE losningen fra
+    forrige runde. Den er bedre enn forover alene, saerlig i starten av turen der forover-filteret
+    ennå ikke har funnet seg til rette (kjent svakhet ved to runder, se nPass).
+    7 treningsturer med base, median score: forover to runder 1.34, glattet en runde 0.91,
+    glattet to runder 0.86 m."""
+    def once(Sx):
+        fwd = run_pass(P, Sx, params, None, 1)
+        bwd = run_pass(P, Sx, params, None, -1)
+        r = combine(P, fwd, bwd)
+        rEst = np.full_like(fwd["rEst"], np.nan)
+        rEst[:, P["i_gnss"]] = r.T
+        return dict(fwd, rEst=rEst, r_ep=r, fwd=fwd, bwd=bwd)
+
+    est = once(S)
+    if n_pass > 1:
+        p, _ = _params(S, params)
+        for _ in range(n_pass - 1):
+            rp, rd, ep = residuals(P, S, est)
+            est = once(prefilter(S, rp, rd, ep, p["prefilterP_m"], p["prefilterD_mps"]))
+    return est

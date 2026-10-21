@@ -70,6 +70,7 @@ def solve_trip(a):
     LongitudeDegrees, kilde) med en rad per GNSS-epoke, + noen nokkeltall."""
     split, trip, phone = a[:3]
     use_base = len(a) > 3 and a[3]
+    use_smoother = len(a) > 4 and a[4]
     d = os.path.join(DATA, split, trip, phone)
     key = PHONE_ALIAS.get(phone, phone)
     t_ms = np.sort(pd.read_csv(os.path.join(d, "device_gnss.csv"), usecols=["utcTimeMillis"])["utcTimeMillis"].unique())
@@ -129,7 +130,12 @@ def solve_trip(a):
     except Exception:
         pass
     try:  # 1) tett koblet (skriver over der det er gyldig)
-        use(tc.run_filter_tc(P, S, dict(usePhase=False) if key in NO_PHASE else None), "tett")
+        prm = dict(usePhase=False) if key in NO_PHASE else None
+        if use_smoother:  # forover + bakover, slatt sammen; andre runde siles mot den glattede losningen
+            est = tc.run_smoother_tc(P, S, prm, n_pass=int(tc._params(S, prm)[0]["nPass"]))
+        else:
+            est = tc.run_filter_tc(P, S, prm)
+        use(est, "tett")
     except Exception:
         pass
     regular = np.r_[False, np.diff(t_ms) < 1500] & np.r_[np.diff(t_ms) < 1500, False]  # ikke over hull i dataene
@@ -170,6 +176,7 @@ def main():
     ap.add_argument("--check", type=int, default=0, help="kjor pa N treningsturer og scor mot fasit i stedet for a lage innsending")
     ap.add_argument("--wls", action="store_true", help="lag kaggle/submission_wls.csv med ubehandlet WLS (baseline)")
     ap.add_argument("--base", action="store_true", help="bruk basestasjonskorreksjon (laster ned basedata fra NOAA forste gang)")
+    ap.add_argument("--smoother", action="store_true", help="tett koblet filter forover og bakover, slatt sammen (tc.run_smoother_tc)")
     ap.add_argument("--name", default="submission", help="filnavn uten .csv, f.eks. submission_klokke (overskriver ikke submission.csv)")
     args = ap.parse_args()
     os.makedirs(os.path.join(OUT, "logg"), exist_ok=True)
@@ -208,7 +215,7 @@ def main():
                 dgnss.base_for_span(stn, g["utcTimeMillis"].iloc[0] / 1000.0, g["utcTimeMillis"].iloc[-1] / 1000.0)
             except Exception as e:
                 print(f"basedata mangler for {trip} ({stn}): {e!r}", flush=True)
-        jobs = [j + (True,) for j in jobs]
+    jobs = [j + (args.base, args.smoother) for j in jobs]
 
     parts, rows = [], []
     with ProcessPoolExecutor(args.workers) as ex:
