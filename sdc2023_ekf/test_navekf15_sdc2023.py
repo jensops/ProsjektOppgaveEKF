@@ -2,9 +2,11 @@
 NavEKF15 mot Google Smartphone Decimeter Challenge 2023 (train), validert mot
 fasit (NovAtel SPAN, ground_truth.csv).
 
-Filteret far telefonens IMU (device_imu.csv) og en GPS-maling laget av
-device_gnss.csv: WLS-posisjon per epoke + Doppler-hastighet regnet ut fra
-pseudorange-rate. Fasiten brukes bare til evaluering.
+Filteret kjores tett koblet, som i innsendingen til Kaggle (make_submission.py --base):
+telefonens IMU (device_imu.csv) og en maling per satellitt fra device_gnss.csv (pseudoavstand,
+Doppler og baerebolgefase), med klokketilstander, basestasjonskorreksjon og to runder.
+Fasiten brukes bare til evaluering. Det lost koblede filteret (WLS-posisjon + Doppler-hastighet)
+sammenlignes i test_navekf15_tc.py.
 
 Kan kjores fra hvor som helst (ogsa med Run-knappen i VS Code):
     python sdc2023_ekf/test_navekf15_sdc2023.py [tur] [telefon] [--params fil.json]
@@ -24,7 +26,9 @@ if os.path.isdir(_proj_dir):
     os.environ["PROJ_LIB"] = _proj_dir
 import contextily as ctx
 
+import dgnss
 import sdc2023 as sdc
+import sdc2023_tc as tc
 
 d2r, r2d = sdc.d2r, sdc.r2d
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,9 +43,13 @@ args = ap.parse_args()
 
 params = json.load(open(args.params)) if args.params else None
 
-P = sdc.prepare(os.path.join(args.root, args.trip, args.phone), verbose=True)
-print(f"Kjorer NavEKF15 over {len(P['t_all'])} tidssteg, start ved t={P['t_gnss'][P['start_ep']]:.0f} s ({args.trip}/{args.phone})...")
-est = sdc.run_filter(P, params)
+P, S = tc.load_trip(args.root, args.trip, args.phone)
+try:  # basestasjonskorreksjon; malinger uten korreksjon beholdes ukorrigert (som make_submission.py)
+    S = dgnss.with_base(args.root, args.trip, args.phone, P, S, keep_uncorrected=True)
+except Exception as e:
+    print(f"Basedata mangler ({e!r}) - kjorer uten basestasjon")
+print(f"Kjorer NavEKF15 tett koblet over {len(P['t_all'])} tidssteg, start ved t={P['t_gnss'][P['start_ep']]:.0f} s ({args.trip}/{args.phone})...")
+est = tc.run_filter_tc(P, S, params)
 print("Ferdig.")
 
 E = sdc.evaluate(P, est)
