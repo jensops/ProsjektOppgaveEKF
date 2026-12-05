@@ -1,86 +1,88 @@
 # ProsjektOppgaveEKF
 
-Kalman-filter (NavEKF15, 15 feiltilstander) for GNSS/INS-posisjonering med smarttelefon, testet på
+Kalman filter (NavEKF15, 15 error states) for smartphone GNSS/INS positioning, tested on the
 [Google Smartphone Decimeter Challenge 2023](https://www.kaggle.com/competitions/smartphone-decimeter-2023).
 
-Filteret er bygget ut steg for steg fra løst koblet (telefonens WLS-posisjon + Doppler) til tett koblet
-med én måling per satellitt, bærebølgefase med flyttallsambiguiteter, klokketilstander, basestasjonskorreksjon,
-to runder med siling og glatting forover og bakover i tid.
+The filter was built up step by step from loosely coupled (the phone's WLS position + Doppler) to tightly
+coupled with one measurement per satellite, carrier phase with float ambiguities, clock states, base-station
+corrections, two-pass screening and forward–backward smoothing in time.
 
-| Løsning | Kaggle privat | Kaggle offentlig |
+| Solution | Kaggle private | Kaggle public |
 |---|---|---|
-| Telefonens WLS (baseline) | 4,862 | 4,013 |
-| Tett koblet filter med fase | 3,600 | 2,889 |
-| + klokketilstander | 3,132 | 2,605 |
-| + basestasjon | 2,406 | 1,841 |
-| + rettet fortegn på fasen (Samsung A) | 2,372 | 1,841 |
-| + to runder med siling | 1,797 | 1,748 |
-| + glatting forover og bakover | **1,474** | **1,462** |
+| Phone's WLS (baseline) | 4.862 | 4.013 |
+| Tightly coupled filter with phase | 3.600 | 2.889 |
+| + clock states | 3.132 | 2.605 |
+| + base station | 2.406 | 1.841 |
+| + corrected phase sign (Samsung A) | 2.372 | 1.841 |
+| + two-pass screening | 1.797 | 1.748 |
+| + forward–backward smoothing | **1.474** | **1.462** |
 
-Den endelige løsningen ligger samlet i [`final/`](final/): bare koden som trengs
-for å gjenskape 1,474 m, med sin egen README.
+The final solution is collected in [`final/`](final/): only the code needed to reproduce
+1.474 m, with its own README.
 
-Full beskrivelse av filteret, alle parametre og resultater:
+Full description of the filter, all parameters and results:
 [sdc2023_ekf/dokumentasjon/NavEKF15_SDC2023_dokumentasjon_v2.docx](sdc2023_ekf/dokumentasjon/NavEKF15_SDC2023_dokumentasjon_v2.docx).
 
-## Innhold
+Code comments and the documentation file are in Norwegian.
 
-| Mappe / fil | Innhold |
+## Contents
+
+| Folder / file | Contents |
 |---|---|
-| `insgnss_tools/NavEKF15.py` | Selve Kalman-filteret (tidsoppdatering, måleoppdatering, `ApplyCorrection`) |
-| `insgnss_tools/BasicKinematics.py` | Koordinattransformasjoner og kvaternioner |
-| `sdc2023_ekf/sdc2023.py` | Forbehandling av en tur, løst koblet filter, evaluering mot fasit |
-| `sdc2023_ekf/sdc2023_tc.py` | Tett koblet filter: robust måleoppdatering, fase, klokketilstander, to runder og glatting forover og bakover |
-| `sdc2023_ekf/dgnss.py` | Basestasjonskorreksjon (NOAA CORS) |
-| `sdc2023_ekf/make_submission.py` | Lager innsendingsfil til Kaggle |
-| `sdc2023_ekf/score_*.py`, `pooled_score.py` | Evaluering på alle treningsturene |
-| `sdc2023_ekf/test_navekf15_tc.py` | Én tur, med kart |
-| `sdc2023_ekf/dokumentasjon/` | Dokumentasjonen (Word) og skriptet som lager den |
-| `final/` | Den endelige løsningen samlet for seg: grunnkode, filter og innsendingen som ga 1,474 m |
+| `insgnss_tools/NavEKF15.py` | The Kalman filter itself (time update, measurement update, `ApplyCorrection`) |
+| `insgnss_tools/BasicKinematics.py` | Coordinate transformations and quaternions |
+| `sdc2023_ekf/sdc2023.py` | Preprocessing of a trip, loosely coupled filter, evaluation against ground truth |
+| `sdc2023_ekf/sdc2023_tc.py` | Tightly coupled filter: robust measurement update, phase, clock states, two passes and forward–backward smoothing |
+| `sdc2023_ekf/dgnss.py` | Base-station corrections (NOAA CORS) |
+| `sdc2023_ekf/make_submission.py` | Builds the submission file for Kaggle |
+| `sdc2023_ekf/score_*.py`, `pooled_score.py` | Evaluation on all training trips |
+| `sdc2023_ekf/test_navekf15_tc.py` | A single trip, with a map |
+| `sdc2023_ekf/dokumentasjon/` | The documentation (Word) and the script that generates it |
+| `final/` | The final solution on its own: base code, filter and the submission that gave 1.474 m |
 
-## Kjøre
+## Running
 
-Krever Python 3.12 med `numpy`, `pandas`, `scipy` (og `python-docx` for dokumentasjonen).
+Requires Python 3.12 with `numpy`, `pandas`, `scipy` (and `python-docx` for the documentation).
 
-Disse mappene må ligge i rota av repoet, og er ikke med i git:
+These folders must sit in the root of the repository, and are not included in git:
 
-| Mappe | Hva | Hvor fra |
+| Folder | What | Where from |
 |---|---|---|
-| `smartphone-decimeter-2023/` | Datasettet (16 GB) | Kaggle |
-| `sdc2023_cache*/` | Mellomlagring | Lages automatisk første gang |
-| `basestasjon/` | Basedata | Lastes ned fra NOAA automatisk |
-| `verktoy/crx2rnx.exe` | Utpakking av basedata | [RTKLIB_EX 2.5.1](https://github.com/rtklibexplorer/RTKLIB) |
+| `smartphone-decimeter-2023/` | The dataset (16 GB) | Kaggle |
+| `sdc2023_cache*/` | Cache | Created automatically on first run |
+| `basestasjon/` | Base-station data | Downloaded from NOAA automatically |
+| `verktoy/crx2rnx.exe` | Unpacking of base-station data | [RTKLIB_EX 2.5.1](https://github.com/rtklibexplorer/RTKLIB) |
 
 ```
-python sdc2023_ekf/score_base.py                                   # alle treningsturer, med og uten basestasjon
-python sdc2023_ekf/make_submission.py --base --name submission_x   # Kaggle-fil i sdc2023_ekf/kaggle/
+python sdc2023_ekf/score_base.py                                   # all training trips, with and without base station
+python sdc2023_ekf/make_submission.py --base --name submission_x   # Kaggle file in sdc2023_ekf/kaggle/
 ```
 
-## Tidligere arbeid
+## Earlier work
 
-Skriptene fra før det tett koblede filteret ligger i rota og kjøres derfra (de bruker relative stier).
+The scripts from before the tightly coupled filter sit in the root and are run from there (they use relative paths).
 
-| Fil | Innhold |
+| File | Contents |
 |---|---|
-| `sdc2023.py`, `test_navekf15_sdc2023.py` | Første utgave av forbehandling og løst koblet filter på GSDC (én tur, med plott) |
-| `run_sdc2023_batch.py` | Løst koblet filter på alle turene → `sdc2023_batch_results.csv` |
-| `tune_sdc2023.py` | Koordinatsøk etter filterparametre (ga overtilpasning, ikke tatt i bruk) → `sdc2023_tuned_params.json` |
-| `tune_time_offset.py` | Søk etter tidsforskyvning mellom IMU og GNSS → `sdc2023_time_offset.csv` |
-| `sweep_doplag.py` | Måling av Doppler-forsinkelse per telefon (fant 0,25 s på Mi 8) |
-| `sweep_ekf_params.py` | Sveip av målestøy i det løst koblede filteret |
-| `rtklib_eval.py`, `test_ekf_rtklib.py` | RTKLIB-løsning alene og som måling inn i filteret |
-| `test_navekf15_phone.py` | Filteret på egne opptak fra iPhone (Sensor Logger), data i `Rustbyggdata/`, `phone_data/`, `phone_data2/` |
-| `insgnss_tools/test_NavEKF15.py` | Filteret på flydata fra det opprinnelige repoet (`flight_data/`, ikke med i git) |
-| `rtklib/*.py`, `rtklib/sweep_py.sh`, `*.conf` | Kjøring og sveip av RTKLIB, residualer per signal (`pr_resid.py`), Doppler-modell (`test_dop.py`) |
-| `rtklib/rtklib-py/src/` | Everetts rtklib-py (MIT) med egne tillegg i `rtkpos.py`: `use_doppler`, `inno_gate`, `accel_always`, `dop_raim` |
-| `rtklib/android_rinex/src/` | Rokubuns android_rinex (BSD 2) med `MAX_ADRU` som miljøvariabel i `gnsslogger.py` |
+| `sdc2023.py`, `test_navekf15_sdc2023.py` | First version of the preprocessing and loosely coupled filter on GSDC (one trip, with plots) |
+| `run_sdc2023_batch.py` | Loosely coupled filter on all trips → `sdc2023_batch_results.csv` |
+| `tune_sdc2023.py` | Coordinate search for filter parameters (led to overfitting, not adopted) → `sdc2023_tuned_params.json` |
+| `tune_time_offset.py` | Search for the time offset between IMU and GNSS → `sdc2023_time_offset.csv` |
+| `sweep_doplag.py` | Measurement of Doppler lag per phone (found 0.25 s on the Mi 8) |
+| `sweep_ekf_params.py` | Sweep of measurement noise in the loosely coupled filter |
+| `rtklib_eval.py`, `test_ekf_rtklib.py` | RTKLIB solution on its own and as a measurement into the filter |
+| `test_navekf15_phone.py` | The filter on my own iPhone recordings (Sensor Logger), data in `Rustbyggdata/`, `phone_data/`, `phone_data2/` |
+| `insgnss_tools/test_NavEKF15.py` | The filter on flight data from the original repository (`flight_data/`, not included in git) |
+| `rtklib/*.py`, `rtklib/sweep_py.sh`, `*.conf` | Running and sweeping RTKLIB, residuals per signal (`pr_resid.py`), Doppler model (`test_dop.py`) |
+| `rtklib/rtklib-py/src/` | Everett's rtklib-py (MIT) with my own additions in `rtkpos.py`: `use_doppler`, `inno_gate`, `accel_always`, `dop_raim` |
+| `rtklib/android_rinex/src/` | Rokubun's android_rinex (BSD 2) with `MAX_ADRU` as an environment variable in `gnsslogger.py` |
 
-## Opphav og lisens
+## Origin and license
 
-`insgnss_tools/NavEKF15.py` og `BasicKinematics.py` kommer fra
-[NorthStarUAS/insgnss_tools](https://github.com/NorthStarUAS/insgnss_tools) (Curtis L. Olson, MIT-lisens,
-se `LICENSE-insgnss_tools`). Den første commiten i dette repoet er originalfilene uendret; endringene i
-filteret ligger i commiten etter.
+`insgnss_tools/NavEKF15.py` and `BasicKinematics.py` come from
+[NorthStarUAS/insgnss_tools](https://github.com/NorthStarUAS/insgnss_tools) (Curtis L. Olson, MIT license,
+see `LICENSE-insgnss_tools`). The first commit in this repository is the original files unchanged; the changes
+to the filter are in the commit after it.
 
-Ideer til klokketilstander, basestasjonskorreksjon, fortegn på fasen og siling er hentet fra Taro Suzukis
-åpne kode for GSDC 2023 ([taroz/gsdc2023](https://github.com/taroz/gsdc2023)) og Motooka (NAVIGATION, 2026).
+Ideas for the clock states, base-station corrections, phase sign and screening are taken from Taro Suzuki's
+open code for GSDC 2023 ([taroz/gsdc2023](https://github.com/taroz/gsdc2023)) and Motooka (NAVIGATION, 2026).
