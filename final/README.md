@@ -1,49 +1,51 @@
-# Endelig løsning
+# Final solution
 
-Denne mappen inneholder bare det som trengs for å gjenskape det endelige resultatet:
-grunnkoden filteret bygger på, og koden som gir innsendingen til Kaggle
+This folder contains only what is needed to reproduce the final result:
+the base code the filter builds on, and the code that produces the submission to Kaggle
 ([Google Smartphone Decimeter Challenge 2023](https://www.kaggle.com/competitions/smartphone-decimeter-2023)).
-Forsøk, sveip og tidligere utgaver ligger i resten av repoet.
+Experiments, sweeps and earlier versions sit in the rest of the repository.
 
-| Løsning | Kaggle privat | Kaggle offentlig |
+| Solution | Kaggle private | Kaggle public |
 |---|---|---|
-| Telefonens WLS (baseline) | 4,862 | 4,013 |
-| Tett koblet, base, to runder, bare forover (`submission_base3.csv`) | 1,797 | 1,748 |
-| Endelig løsning: som over, men glattet forover og bakover (`submission_smoother.csv`) | **1,474** | **1,462** |
+| Phone's WLS (baseline) | 4.862 | 4.013 |
+| Tightly coupled, base station, two passes, forward only (`submission_base3.csv`) | 1.797 | 1.748 |
+| Final solution: as above, but smoothed forward and backward (`submission_smoother.csv`) | **1.474** | **1.462** |
 
-## Innhold
+## Contents
 
-| Mappe / fil | Innhold |
+| Folder / file | Contents |
 |---|---|
-| `grunnkode/` | Grunnkoden uendret: `NavEKF15.py` og `BasicKinematics.py` fra [NorthStarUAS/insgnss_tools](https://github.com/NorthStarUAS/insgnss_tools) (Curtis L. Olson, MIT-lisens, se `LICENSE-insgnss_tools`). Ligger her som referanse og brukes ikke av koden under |
-| `insgnss_tools/NavEKF15.py` | Filteret slik det brukes: grunnkoden med rettet H-matrise, myk innovasjonsport og `ApplyCorrection` |
-| `insgnss_tools/BasicKinematics.py` | Koordinattransformasjoner og kvaternioner (lik grunnkoden) |
-| `sdc2023_ekf/sdc2023.py` | Forbehandling av en tur, løst koblet filter, evaluering mot fasit |
-| `sdc2023_ekf/sdc2023_tc.py` | Tett koblet filter: én måling per satellitt, robust måleoppdatering, bærebølgefase, klokketilstander, to runder med siling, og glatter (`run_smoother_tc`): filteret kjøres forover og bakover i tid og slås sammen vektet med kovariansene |
-| `sdc2023_ekf/dgnss.py` | Basestasjonskorreksjon (NOAA CORS) |
-| `sdc2023_ekf/make_submission.py` | Lager innsendingsfilen til Kaggle |
-| `sdc2023_ekf/test_navekf15_tc.py` | Én treningstur mot fasit, med kart |
-| `sdc2023_ekf/kaggle/submission_smoother.csv` | Innsendingen som ga 1,474 m (den forrige, `submission_base3.csv` med 1,797 m, ligger i `sdc2023_ekf/kaggle/` i repoet) |
+| `grunnkode/` | The base code unchanged: `NavEKF15.py` and `BasicKinematics.py` from [NorthStarUAS/insgnss_tools](https://github.com/NorthStarUAS/insgnss_tools) (Curtis L. Olson, MIT license, see `LICENSE-insgnss_tools`). Kept here for reference and not used by the code below |
+| `insgnss_tools/NavEKF15.py` | The filter as it is used: the base code with a corrected H matrix, a soft innovation gate and `ApplyCorrection` |
+| `insgnss_tools/BasicKinematics.py` | Coordinate transformations and quaternions (same as the base code) |
+| `sdc2023_ekf/sdc2023.py` | Preprocessing of a trip, loosely coupled filter, evaluation against ground truth |
+| `sdc2023_ekf/sdc2023_tc.py` | Tightly coupled filter: one measurement per satellite, robust measurement update, carrier phase, clock states, two-pass screening, and the smoother (`run_smoother_tc`): the filter is run forward and backward in time and the two are merged, weighted by their covariances |
+| `sdc2023_ekf/dgnss.py` | Base-station corrections (NOAA CORS) |
+| `sdc2023_ekf/make_submission.py` | Builds the submission file for Kaggle |
+| `sdc2023_ekf/test_navekf15_tc.py` | One training trip against ground truth, with a map |
+| `sdc2023_ekf/kaggle/submission_smoother.csv` | The submission that gave 1.474 m (the previous one, `submission_base3.csv` with 1.797 m, sits in `sdc2023_ekf/kaggle/` in the repository) |
 
-Sammenlign `grunnkode/NavEKF15.py` med `insgnss_tools/NavEKF15.py` for å se hva som er endret i selve filteret.
+Compare `grunnkode/NavEKF15.py` with `insgnss_tools/NavEKF15.py` to see what was changed in the filter itself.
 
-## Kjøre
+## Running
 
-Krever Python 3.12 med `numpy`, `pandas` og `scipy`.
+Requires Python 3.12 with `numpy`, `pandas` and `scipy`.
 
-Koden trenger disse mappene, enten i denne mappen eller i mappen over (slik de ligger i repoet):
+The code needs these folders, either in this folder or in the one above (as they sit in the repository):
 
-| Mappe | Hva | Hvor fra |
+| Folder | What | Where from |
 |---|---|---|
-| `smartphone-decimeter-2023/` | Datasettet (16 GB) | Kaggle |
-| `sdc2023_cache*/` | Mellomlagring | Lages automatisk første gang |
-| `basestasjon/` | Basedata | Lastes ned fra NOAA automatisk |
-| `verktoy/crx2rnx.exe` | Utpakking av basedata | [RTKLIB_EX 2.5.1](https://github.com/rtklibexplorer/RTKLIB) |
+| `smartphone-decimeter-2023/` | The dataset (16 GB) | Kaggle |
+| `sdc2023_cache*/` | Cache | Created automatically on first run |
+| `basestasjon/` | Base-station data | Downloaded from NOAA automatically |
+| `verktoy/crx2rnx.exe` | Unpacking of base-station data | [RTKLIB_EX 2.5.1](https://github.com/rtklibexplorer/RTKLIB) |
 
 ```
-python final/sdc2023_ekf/test_navekf15_tc.py                             # én treningstur mot fasit, med kart
-python final/sdc2023_ekf/make_submission.py --base --smoother --name submission_x   # Kaggle-fil i final/sdc2023_ekf/kaggle/
-python final/sdc2023_ekf/make_submission.py --base --name submission_x              # uten glatter (gir 1,797)
+python final/sdc2023_ekf/test_navekf15_tc.py                             # one training trip against ground truth, with a map
+python final/sdc2023_ekf/make_submission.py --base --smoother --name submission_x   # Kaggle file in final/sdc2023_ekf/kaggle/
+python final/sdc2023_ekf/make_submission.py --base --name submission_x              # without the smoother (gives 1.797)
 ```
 
-Eneste forskjell fra `sdc2023_ekf/` i repoet er stien til datasettet øverst i `sdc2023.py`.
+The only difference from `sdc2023_ekf/` in the repository is the path to the dataset at the top of `sdc2023.py`.
+
+Code comments are in Norwegian.
