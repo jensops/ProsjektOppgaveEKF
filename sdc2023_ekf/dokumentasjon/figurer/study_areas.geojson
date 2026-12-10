@@ -1,0 +1,17 @@
+{
+"type": "FeatureCollection",
+"name": "study_areas",
+"crs": {"type": "name", "properties": {"name": "urn:ogc:def:crs:OGC:1.3/CRS84"}},
+"features": [
+{"type": "Feature",
+ "properties": {"area": "San Francisco Bay Area", "routes": 57, "recordings": 133,
+                "lat_min": 37.19, "lat_max": 37.75, "lon_min": -122.42, "lon_max": -121.69},
+ "geometry": {"type": "Polygon", "coordinates": [[
+   [-122.42, 37.19], [-121.69, 37.19], [-121.69, 37.75], [-122.42, 37.75], [-122.42, 37.19]]]}},
+{"type": "Feature",
+ "properties": {"area": "Los Angeles", "routes": 8, "recordings": 23,
+                "lat_min": 33.87, "lat_max": 34.28, "lon_min": -118.71, "lon_max": -118.06},
+ "geometry": {"type": "Polygon", "coordinates": [[
+   [-118.71, 33.87], [-118.06, 33.87], [-118.06, 34.28], [-118.71, 34.28], [-118.71, 33.87]]]}}
+]
+}
