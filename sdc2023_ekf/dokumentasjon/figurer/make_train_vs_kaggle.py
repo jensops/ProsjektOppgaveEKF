@@ -1,13 +1,13 @@
-"""Avstanden mellom treningsscore og Kaggle-score per metodetrinn (figur til 5.3).
+"""Avstanden mellom treningsscore og Kaggle-score per metodetrinn (figur til 4.3).
 
     python sdc2023_ekf/dokumentasjon/figurer/make_train_vs_kaggle.py
 
 Hvert trinn er en strek mellom to punkter: scoren pa treningssettet (156 turer
 med fasit) og scoren pa Kaggles private del (40 testturer). Lengden pa streken
-er gapet seksjon 5.3 beskriver og 6.4 forklarer - det vokser gjennom tett
+er gapet seksjon 4.3 beskriver og 5.4 forklarer - det vokser gjennom tett
 kobling og basestasjon, og krymper igjen med to runder og glatter.
 
-Tallene er de samme som i tabell 5.1 i rapporten. De kan ikke regnes ut lokalt:
+Tallene er de samme som i tabell 4.1 i rapporten. De kan ikke regnes ut lokalt:
 Kaggle-kolonnen kommer fra innsendinger til konkurransen. Trinnet "+ phase sign
 (Samsung A)" er utelatt her fordi det ikke har noen treningsscore, og dermed
 ikke noe gap a vise.
@@ -19,7 +19,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-# (navn, treningsscore, Kaggle privat) - tabell 5.1
+# (navn, treningsscore, Kaggle privat) - tabell 4.1
 STEPS = [
     ("WLS (baseline)",      4.51, 4.862),
     ("Loosely coupled",     3.59, 4.234),
@@ -30,7 +30,7 @@ STEPS = [
     ("+ smoothing",         1.23, 1.474),
 ]
 
-C_TRAIN = "#1baf7a"     # samme gronn som "Final solution" i figur 5.1
+C_TRAIN = "#1baf7a"     # samme gronn som "Final solution" i CDF-figuren (4.2)
 C_KAGGLE = "#2a78d6"
 C_LINE = "#c9c9c9"
 
@@ -42,7 +42,7 @@ def figure_gap():
     gap = kaggle - train
     y = np.arange(len(STEPS))[::-1]      # forste trinn oeverst
 
-    fig, ax = plt.subplots(figsize=(6.3, 3.6))   # 6.3 tommer = 16 cm, som figur 5.1
+    fig, ax = plt.subplots(figsize=(6.3, 3.6))   # 6.3 tommer = 16 cm, som figur 4.2
     for yi, a, b in zip(y, train, kaggle):
         ax.plot([a, b], [yi, yi], color=C_LINE, lw=3.0,
                 solid_capstyle="round", zorder=2)
