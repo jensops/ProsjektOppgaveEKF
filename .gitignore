@@ -18,7 +18,7 @@ sdc2023_ekf/kaggle/logg/
 # Store genererte filer: kartviserens data, ArcGIS-eksport og Kaggle-filer kan lages pa nytt.
 # Den beste innsendingen beholdes som dokumentasjon av resultatet.
 sdc2023_ekf/kart/data/
-sdc2023_ekf/arcgis_eksport/
+sdc2023_ekf/arcgis_eksport*/
 sdc2023_ekf/kaggle/*.csv
 !sdc2023_ekf/kaggle/submission_base3.csv
 !sdc2023_ekf/kaggle/submission_smoother.csv
@@ -41,3 +41,12 @@ rtklib/android_rinex/data/
 rtklib/pyruns*/
 rtklib/sweep*/
 !rtklib/sweep_py.sh
+
+# Krasjrapporter fra Git Bash pa Windows
+grep.exe.stackdump
+**/grep.exe.stackdump
+# Kartviser generert i final/ (lages pa nytt av make_map_viewer.py)
+final/sdc2023_ekf/navekf15_tc_map.html
+# Figurmappa: ArcGIS-layouter og forhandsvisning som ikke brukes i rapporten
+sdc2023_ekf/dokumentasjon/figurer/Layout*.pdf
+sdc2023_ekf/dokumentasjon/figurer/study_area_preview.png

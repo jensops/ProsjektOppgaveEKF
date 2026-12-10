@@ -71,6 +71,7 @@ def solve_trip(a):
     split, trip, phone = a[:3]
     use_base = len(a) > 3 and a[3]
     use_smoother = len(a) > 4 and a[4]
+    loose_only = len(a) > 5 and a[5]
     d = os.path.join(DATA, split, trip, phone)
     key = PHONE_ALIAS.get(phone, phone)
     t_ms = np.sort(pd.read_csv(os.path.join(d, "device_gnss.csv"), usecols=["utcTimeMillis"])["utcTimeMillis"].unique())
@@ -130,6 +131,8 @@ def solve_trip(a):
     except Exception:
         pass
     try:  # 1) tett koblet (skriver over der det er gyldig)
+        if loose_only:
+            raise RuntimeError("bare lost koblet (--loose)")
         prm = dict(usePhase=False) if key in NO_PHASE else None
         if use_smoother:  # forover + bakover, slatt sammen; andre runde siles mot den glattede losningen
             est = tc.run_smoother_tc(P, S, prm, n_pass=int(tc._params(S, prm)[0]["nPass"]))
@@ -177,6 +180,7 @@ def main():
     ap.add_argument("--wls", action="store_true", help="lag kaggle/submission_wls.csv med ubehandlet WLS (baseline)")
     ap.add_argument("--base", action="store_true", help="bruk basestasjonskorreksjon (laster ned basedata fra NOAA forste gang)")
     ap.add_argument("--smoother", action="store_true", help="tett koblet filter forover og bakover, slatt sammen (tc.run_smoother_tc)")
+    ap.add_argument("--loose", action="store_true", help="bare lost koblet filter (WLS + Doppler), uten tett koblet - til sammenligning")
     ap.add_argument("--name", default="submission", help="filnavn uten .csv, f.eks. submission_klokke (overskriver ikke submission.csv)")
     args = ap.parse_args()
     os.makedirs(os.path.join(OUT, "logg"), exist_ok=True)
@@ -215,7 +219,7 @@ def main():
                 dgnss.base_for_span(stn, g["utcTimeMillis"].iloc[0] / 1000.0, g["utcTimeMillis"].iloc[-1] / 1000.0)
             except Exception as e:
                 print(f"basedata mangler for {trip} ({stn}): {e!r}", flush=True)
-    jobs = [j + (args.base, args.smoother) for j in jobs]
+    jobs = [j + (args.base, args.smoother, args.loose) for j in jobs]
 
     parts, rows = [], []
     with ProcessPoolExecutor(args.workers) as ex:
