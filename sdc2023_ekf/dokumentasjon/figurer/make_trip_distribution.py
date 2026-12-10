@@ -1,4 +1,4 @@
-"""Fordeling av score per tur for den endelige losningen (figur til kapittel 5.6).
+"""Fordeling av score per tur for den endelige losningen (figur til kapittel 4.6).
 
     python sdc2023_ekf/dokumentasjon/figurer/make_trip_distribution.py
 
@@ -8,7 +8,7 @@ feltet e_tight = endelig losning (tett + base + to runder + glatter). Samme kild
 som CDF-en i make_coupling_cdf.py, slik at de to figurene viser samme tall.
 
 Samsung A-turene tegnes i egen farge: poenget med figuren er at halen til hoyre
-nesten bare bestaar av dem, slik kapittel 6.3 og 6.5 argumenterer.
+nesten bare bestaar av dem, slik kapittel 5.3 og 5.5 argumenterer.
 """
 import glob
 import json
@@ -20,11 +20,11 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "kart", "data")
 
-# Samme inndeling som i sdc2023_ekf/pooled_score.py og tabell 5.3
+# Samme inndeling som i sdc2023_ekf/pooled_score.py og tabell 4.3
 SAMSUNG_A = {"sm-a217m", "sm-a226b", "sm-a205u", "sm-a325f",
              "sm-a505g", "sm-a505u", "sm-a600t", "samsunga325g", "samsunga32"}
 
-C_REST = "#1baf7a"      # samme gronn som "Final solution" i figur 5.1
+C_REST = "#1baf7a"      # samme gronn som "Final solution" i CDF-figuren (4.2)
 C_SAMA = "#d6453f"
 BIN_M = 0.25
 XMAX_M = 7.25
@@ -51,7 +51,7 @@ def figure_trips():
     is_a = np.array([r[1] for r in rows])
     n = len(sc)
 
-    fig, ax = plt.subplots(figsize=(6.3, 3.9))   # 6.3 tommer = 16 cm, som figur 5.1
+    fig, ax = plt.subplots(figsize=(6.3, 3.9))   # 6.3 tommer = 16 cm, som figur 4.2
     bins = np.arange(0, XMAX_M + BIN_M, BIN_M)
     ax.hist([sc[~is_a], sc[is_a]], bins=bins, stacked=True,
             color=[C_REST, C_SAMA], edgecolor="white", linewidth=0.6, zorder=3)

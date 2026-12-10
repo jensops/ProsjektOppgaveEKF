@@ -228,17 +228,17 @@ for b, cx in zip(inn, CX):
 y -= max(b.h for b in inn)
 
 # ---- Forbehandling ----
-row_a = [Box("Doppler velocity (4.2.4)\nMi 8 delay 0.25 s (4.2.8)", COLW, "white"),
-         Box("IMU cleaning + common\ntimeline (4.2.1–4.2.2)", COLW, "white"),
-         Box("Correction ε per satellite\n(4.5.2)", COLW, C_BASE)]
-row_b = [Box("WLS outliers (4.2.5)\nmedian of 7 neighbours", COLW, "white"),
-         Box("Phone mounting\nphone → car (4.2.3)", COLW, "white"),
-         Box("Smooth 150 s + interpolate\nto phone epochs (4.5.3)", COLW, C_BASE)]
-zupt = Box("ZUPT + start epoch\n(4.2.6–4.2.7)", COLW, "white")
+row_a = [Box("Doppler velocity (3.4.4)\nMi 8 delay 0.25 s (3.4.8)", COLW, "white"),
+         Box("IMU cleaning + common\ntimeline (3.4.1–3.4.2)", COLW, "white"),
+         Box("Correction ε per satellite\n(3.7.2)", COLW, C_BASE)]
+row_b = [Box("WLS outliers (3.4.5)\nmedian of 7 neighbours", COLW, "white"),
+         Box("Phone mounting\nphone → car (3.4.3)", COLW, "white"),
+         Box("Smooth 150 s + interpolate\nto phone epochs (3.7.3)", COLW, C_BASE)]
+zupt = Box("ZUPT + start epoch\n(3.4.6–3.4.7)", COLW, "white")
 
 # Pilene fra datakildene ned i foerste rad maa ha synlig skaft over
 # gruppeboksen, saa avstanden settes av overskriftstripa.
-PRE_TITLE = "Preprocessing (4.2)  /  Base station (4.5)"
+PRE_TITLE = "Preprocessing (3.4)  /  Base station (3.7)"
 _, band_pre = title_fit(PRE_TITLE)
 top_a = y - max(ARROW_V, band_pre + 1.05 * LH)
 for b, cx in zip(row_a, CX):
@@ -258,13 +258,13 @@ arrow(row_b[0].bottom, zupt.top)
 
 # ---- Tett koblet EKF ----
 W_INS, W_UPD = 3.9, 5.3
-ins = Box("INS prediction (4.1)\nevery IMU sample\nP ← ΦPΦᵀ + Q", W_INS, "white")
+ins = Box("INS prediction (3.3)\nevery IMU sample\nP ← ΦPΦᵀ + Q", W_INS, "white")
 upd = Box("GNSS update per satellite\npseudorange, Doppler, carrier phase\n"
-          "clock + ISB, float ambiguity\nrobust weighting (4.4.5)", W_UPD, "white")
+          "clock + ISB, float ambiguity\nrobust weighting (3.6.5)", W_UPD, "white")
 ekf_row_top = pre_bot - ARROW_V - 0.35
 upd.place(XMAX - MARG_R - 0.35 - W_UPD / 2, ekf_row_top)
 ins.place_mid(MARG_L + 0.35 + W_INS / 2, upd.cy)
-ekf_top, ekf_bot = container([ins, upd], "Tightly coupled EKF (4.1, 4.4)", C_EKF)
+ekf_top, ekf_bot = container([ins, upd], "Tightly coupled EKF (3.3, 3.6)", C_EKF)
 
 gap_mid = (ins.right[0] + upd.left[0]) / 2
 y_fwd, y_back = ins.cy + ins.h / 4, ins.cy - ins.h / 4
@@ -290,12 +290,12 @@ label(((x_bypass + upd.cx) / 2, y_bypass), "raw PR, Doppler, ADR")
 
 # ---- Etterbehandling ----
 POSTW, W_LOOSE, W_OUT = 7.2, 3.8, 5.6
-sm = Box("Forward + backward filter, combined (4.6.2–4.6.3)\n"
+sm = Box("Forward + backward filter, combined (3.8.2–3.8.3)\n"
          "P_s = (P_f⁻¹ + P_b⁻¹)⁻¹", POSTW, "white")
-sc = Box("Pass 1: screen residuals (4.6.1)\nremove PR > 5 m, Doppler > 1 m/s", POSTW, "white")
-fb = Box("Fallback check (4.7.3)\nreject if > 50 m from fallback", POSTW, "white")
-lo = Box("Loose EKF (4.3)\nDoppler-smoothed WLS", W_LOOSE, "white", ls="--")
-out = Box("Position per epoch\n→ score (P50 + P95)/2 (4.7.1)", W_OUT, C_OUT)
+sc = Box("Pass 1: screen residuals (3.8.1)\nremove PR > 5 m, Doppler > 1 m/s", POSTW, "white")
+fb = Box("Fallback check (3.9.3)\nreject if > 50 m from fallback", POSTW, "white")
+lo = Box("Loose EKF (3.5)\nDoppler-smoothed WLS", W_LOOSE, "white", ls="--")
+out = Box("Position per epoch\n→ score (P50 + P95)/2 (3.9.1)", W_OUT, C_OUT)
 
 post_cx = MARG_L + 1.00 + POSTW / 2
 sm.place(post_cx, ekf_bot - ARROW_V - 0.30)
@@ -303,7 +303,7 @@ sc.place(post_cx, sm.bottom[1] - ROW_GAP)
 fb.place(post_cx, sc.bottom[1] - ROW_GAP - 0.10)
 lo.place_mid(XMAX - MARG_R - 0.30 - W_LOOSE / 2, fb.cy)
 post_top, post_bot = container([sm, sc, fb, lo],
-                               "Two passes and smoothing (4.6)  /  Submission (4.7.3)", C_POST)
+                               "Two passes and smoothing (3.8)  /  Submission (3.9.3)", C_POST)
 
 arrow((sm.cx, ekf_bot), sm.top)
 arrow(sm.bottom, sc.top)
